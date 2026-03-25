@@ -1,967 +1,897 @@
-# Prediction Market Trading Bots: Deep Research Report
-## Comprehensive Analysis -- March 2026
+# 预测市场交易Bot深度调研报告
+## 全面分析 -- 2026年3月
 
 ---
 
-# TABLE OF CONTENTS
+# 目录
 
-1. [Platform Deep Dive](#1-platform-deep-dive)
-2. [Strategy Deep Analysis](#2-strategy-deep-analysis)
-3. [Specific Bot Cases](#3-specific-bot-cases-with-detailed-analysis)
-4. [Technical Implementation Details](#4-technical-implementation-details)
-5. [Risk Analysis](#5-risk-analysis-specific-to-prediction-markets)
-6. [Market Microstructure](#6-market-microstructure)
-7. [Future Outlook](#7-future-outlook)
+1. [平台深度剖析](#1-平台深度剖析)
+2. [策略深度分析](#2-策略深度分析)
+3. [具体Bot案例](#3-具体bot案例详细分析)
+4. [技术实现细节](#4-技术实现细节)
+5. [风险分析](#5-预测市场特有风险分析)
+6. [市场微观结构](#6-市场微观结构)
+7. [未来展望](#7-未来展望)
 
 ---
 
-# 1. PLATFORM DEEP DIVE
+# 1. 平台深度剖析
 
 ## 1.1 Polymarket
 
-**Architecture: Central Limit Order Book (CLOB) + Conditional Token Framework**
+**架构：CLOB（中央限价订单簿）+ Conditional Token Framework（条件代币框架）**
 
-Polymarket combines an off-chain order book for fast matching with on-chain settlement on Polygon (Chain ID 137). This hybrid design delivers exchange-like speed while retaining blockchain settlement finality.
+Polymarket 将链下订单簿的快速撮合与 Polygon（Chain ID 137）上的链上结算相结合。这种混合设计既提供了交易所级别的速度，又保留了区块链结算的最终确定性。
 
-**Core Components:**
-- **Conditional Token Framework (CTF):** Each market creates complementary YES/NO tokens. Operations supported:
-  - Split: 1 USDC --> 1 YES token + 1 NO token
-  - Merge: 1 YES token + 1 NO token --> 1 USDC
-  - Redeem: 1 winning token --> 1 USDC (post-resolution)
-- **NegRisk Markets:** Multi-outcome markets (e.g., "Who wins the election?") use a specialized `negRisk: true` parameter. Forgetting this flag causes three distinct failure modes.
-- **Collateral:** USDC exclusively
-- **Price Range:** 0.00 to 1.00 (representing probability)
-- **Tick Sizes:** Most markets use 0.01; some use 0.001
+**核心组件：**
+- **CTF（Conditional Token Framework，条件代币框架）：** 每个市场创建互补的 YES/NO 代币。支持的操作包括：
+  - 拆分（Split）：1 USDC --> 1 YES 代币 + 1 NO 代币
+  - 合并（Merge）：1 YES 代币 + 1 NO 代币 --> 1 USDC
+  - 赎回（Redeem）：1 个获胜代币 --> 1 USDC（结算后）
+- **NegRisk 市场：** 多结果市场（如"谁赢得大选？"）使用专门的 `negRisk: true` 参数。忽略此标志会导致三种不同的故障模式。
+- **抵押品：** 仅限 USDC
+- **价格范围：** 0.00 至 1.00（代表概率）
+- **最小价格变动（Tick Size）：** 大多数市场为 0.01，部分市场为 0.001
 
-**Fee Structure (as of March 2026):**
-- Maker fees: 0% on ALL markets
-- Taker fees (general): ~2% on winning positions
-- Taker fees (15-min crypto): Up to 1.56% at 50% probability (dynamic)
-- Taker fees expanding to 8 additional categories (politics, finance, economics) starting March 30, 2026
-- Polygon gas: ~$0.01 per transaction
-- Dynamic taker fees fund the Maker Rebates Program, redistributed daily to liquidity providers
+**费用结构（截至2026年3月）：**
+- Maker 费用：所有市场均为 0%
+- Taker 费用（一般）：获胜头寸约 2%
+- Taker 费用（15分钟加密市场）：在50%概率时最高达 1.56%（动态调整）
+- Taker 费用将于2026年3月30日起扩展至另外8个类别（政治、金融、经济等）
+- Polygon 燃气费：每笔交易约 $0.01
+- 动态 Taker 费用为 Maker 返佣计划（Maker Rebates Program）提供资金，每日分配给流动性提供者
 
-**Resolution Mechanism:** UMA's Optimistic Oracle -- outcomes are proposed, bonded, and if undisputed, automatically finalized.
+**结算机制：** UMA 的 Optimistic Oracle（乐观预言机）—— 结果被提议、质押保证金，如果无人提出争议，则自动最终确认。
 
-**Scale (2025-2026):**
-- $3.74 billion monthly volume (November 2025)
-- Over 95 million on-chain transactions analyzed in 2025
-- ~$9 billion valuation following $2 billion ICE investment
-- 1.5+ million trader wallets, but only 7.6% (~120,000) are profitable
+**规模（2025-2026）：**
+- 月交易量 $37.4 亿（2025年11月）
+- 2025年分析了超过 9500万笔链上交易
+- 在 ICE 投资 $20 亿后估值约 $90 亿
+- 150万+ 交易钱包，但仅 7.6%（约12万个）盈利
 
-**Bot Opportunity Creation:**
-- 0% maker fees incentivize market-making bots
-- High-frequency 15-minute crypto markets (before dynamic fees) created latency arbitrage
-- On-chain transparency enables whale tracking and copy trading
-- Multi-outcome markets create structural (Dutch Book) arbitrage
-- No testnet -- all testing hits production (start with $1-5 positions)
-- WebSocket streams enable real-time monitoring of hundreds of markets simultaneously
+**Bot 机会：**
+- 0% Maker 费用激励做市Bot
+- 高频 15 分钟加密市场（在动态费用实施之前）创造了延迟套利（Latency Arbitrage）机会
+- 链上透明度使巨鲸追踪和跟单交易成为可能
+- 多结果市场产生结构性套利（Dutch Book）机会
+- 没有测试网——所有测试均在生产环境进行（建议从 $1-5 的头寸开始）
+- WebSocket 数据流支持同时实时监控数百个市场
 
 ---
 
 ## 1.2 Kalshi
 
-**Architecture: CFTC-Regulated Designated Contract Market (DCM)**
+**架构：CFTC 监管下的指定合约市场（DCM，Designated Contract Market）**
 
-Kalshi operates as a fully regulated US financial exchange under CFTC oversight, treating event contracts as "swaps" under exclusive federal jurisdiction (formalized early 2026).
+Kalshi 作为完全受 CFTC 监管的美国金融交易所运营，将事件合约视为联邦专属管辖下的"互换"（Swaps）（2026年初正式确立）。
 
-**Technical Structure:**
-- REST API: `https://api.kalshi.com/trade-api/v2`
-- WebSocket: `wss://api.kalshi.com/trade-api/ws/v2`
-- Demo environment: `https://demo-api.kalshi.co/trade-api/v2`
-- Authentication: RSA key-pair signing (tokens expire every 30 minutes)
-- FIX 4.4 protocol available for institutional-grade connectivity
+**技术架构：**
+- REST API：`https://api.kalshi.com/trade-api/v2`
+- WebSocket：`wss://api.kalshi.com/trade-api/ws/v2`
+- 演示环境：`https://demo-api.kalshi.co/trade-api/v2`
+- 认证方式：RSA 密钥对签名（令牌每30分钟过期）
+- FIX 4.4 协议可用于机构级连接
 
-**Fee Structure:**
-- Taker fees: ~1.2% ($120 per $10,000) -- significantly higher than Polymarket
-- Up to 3% taker fee on some contracts
-- No maker rebate program comparable to Polymarket
+**费用结构：**
+- Taker 费用：约 1.2%（每 $10,000 收取 $120）—— 显著高于 Polymarket
+- 部分合约 Taker 费用高达 3%
+- 没有与 Polymarket 相当的 Maker 返佣计划
 
-**Scale:**
-- $5.8 billion monthly volume (November 2025)
-- 62% of on-chain prediction market volume as of late September 2025
-- $185M raised at $2B valuation
-- $50 billion annualized volume in 2025
+**规模：**
+- 月交易量 $58 亿（2025年11月）
+- 截至2025年9月底占链上预测市场交易量的 62%
+- 融资 $1.85 亿，估值 $20 亿
+- 2025年年化交易量 $500 亿
 
-**Regulatory Milestone:** October 2024 CFTC court victory allowed legal trading on US elections for the first time in over 100 years. In early 2026, CFTC designated prediction markets as "swaps," providing federal preemption over state gambling laws. However, facing enforcement in ~24 states as of March 2026.
+**监管里程碑：** 2024年10月 CFTC 法院胜诉，100多年来首次允许合法交易美国选举相关合约。2026年初，CFTC 将预测市场指定为"互换"，确立联邦对州博彩法的优先管辖权。但截至2026年3月，仍面临约24个州的执法挑战。
 
-**Bot Opportunity Creation:**
-- Regulated environment attracts different trader demographics than Polymarket (creates cross-platform price divergence)
-- Demo API for strategy testing (unlike Polymarket)
-- Tiered rate limits reward established traders
-- Different resolution standards create cross-platform arbitrage when identical events resolve differently
-- Retail "dumb money" from Robinhood/Interactive Brokers integration creates alpha opportunities
+**Bot 机会：**
+- 受监管环境吸引与 Polymarket 不同的交易者群体（产生跨平台价格差异）
+- 提供演示 API 用于策略测试（Polymarket 没有）
+- 分级速率限制奖励成熟交易者
+- 不同的结算标准在相同事件解析不同时产生跨平台套利机会
+- 来自 Robinhood/Interactive Brokers 整合的散户"非理性资金"创造了 Alpha 机会
 
 ---
 
 ## 1.3 Manifold Markets
 
-**Architecture: Play-Money Prediction Market with Free API**
+**架构：虚拟货币预测市场，API 免费开放**
 
-Manifold uses "mana" (play money with limited real-money cashout) and operates as a community-driven forecasting platform.
+Manifold 使用"mana"（虚拟货币，可有限兑换真实货币），作为社区驱动的预测平台运营。
 
-**Technical Structure:**
-- Free, public API -- no API key required for read access
-- Live market probabilities and full trade history available
-- Official market-making bot: `github.com/manifoldmarkets/market-maker`
-- Framework for AI bot competitions
+**技术架构：**
+- 免费公开 API —— 读取访问无需 API 密钥
+- 提供实时市场概率和完整交易历史
+- 官方做市Bot：`github.com/manifoldmarkets/market-maker`
+- AI Bot 竞赛框架
 
-**Bot Opportunity Creation:**
-- Zero financial risk for testing strategies
-- Low barriers to entry (no KYC, no deposits)
-- Active bot competition ecosystem (prizes in mana/USD)
-- Ideal training ground for strategies later deployed on real-money platforms
-- A bot built in a few hours ranked 4th in Manifold's Platinum league and achieved 10x mana returns in two months using simple LLM prompting
+**Bot 机会：**
+- 零财务风险用于测试策略
+- 低准入门槛（无 KYC、无需充值）
+- 活跃的 Bot 竞赛生态系统（mana/USD 奖励）
+- 理想的策略训练场，之后可部署到真实货币平台
+- 一个仅用数小时构建的Bot，使用简单 LLM 提示即在 Manifold 白金联赛中排名第4，并在两个月内实现 10 倍 mana 回报
 
 ---
 
 ## 1.4 Metaculus
 
-**Architecture: Forecasting Platform with AI Benchmarking**
+**架构：预测平台，专注于 AI 基准测试**
 
-Metaculus focuses on calibrated forecasting rather than financial trading. No real-money markets, but serves as the premier AI forecasting benchmark.
+Metaculus 侧重于校准预测（Calibrated Forecasting），而非金融交易。没有真实货币市场，但作为顶级 AI 预测基准平台。
 
-**Technical Structure:**
-- API wrapper for questions and tournaments
-- Bot template repository -- operational bot in 30 minutes
-- Automated scheduling: bots forecast on new questions every 30 minutes via GitHub Actions
-- Framework includes: API interaction, prediction aggregation, benchmarking interfaces
+**技术架构：**
+- 问题和锦标赛的 API 封装
+- Bot 模板代码库——30分钟内即可运行Bot
+- 自动调度：Bot 通过 GitHub Actions 每30分钟对新问题进行预测
+- 框架包括：API 交互、预测聚合、基准测试接口
 
-**Bot Opportunity Creation:**
-- AI Forecasting Benchmark Tournaments (ongoing since 2025)
-- Standardized benchmarking against human superforecasters
-- Pipeline for training forecasting models that can be deployed on real-money platforms
-- ForecastBench integration for model evaluation
-
----
-
-# 2. STRATEGY DEEP ANALYSIS
-
-## 2.a Latency Arbitrage (Price Feed Exploitation)
-
-**Mechanism:**
-Latency arbitrage exploits the time delay between confirmed price movements on external exchanges (Binance, Coinbase) and Polymarket's short-term crypto prediction markets. When BTC moves sharply upward on Binance, the probability of "BTC up in next 15 minutes" on Polymarket lags behind by milliseconds to seconds. The bot buys YES on Polymarket before the price updates.
-
-**How it works step-by-step:**
-1. Bot monitors real-time spot prices on multiple crypto exchanges via WebSocket feeds
-2. Detects confirmed momentum (e.g., BTC price rises 0.3% in 30 seconds)
-3. Simultaneously checks Polymarket 15-minute BTC up/down market prices
-4. If Polymarket odds haven't adjusted, buys the directionally-correct outcome
-5. Exits at settlement (15-minute contract resolves) or sells when price converges
-
-**Real Profitability Data:**
-- The 0x8dxd wallet: $313 --> $438,000 in one month (December 2025)
-- 98% win rate on 15-minute contracts
-- $4,000-$5,000 per trade, thousands of trades
-- Another bot: 8,894 trades generating ~$150,000 ($16.80 profit per trade, 1.5-3% edge)
-
-**Technical Requirements:**
-- Sub-100ms execution (73% of arbitrage profits captured by sub-100ms bots)
-- WebSocket connections to multiple exchanges simultaneously
-- Co-located or nearby servers (New York data center preferred)
-- Real-time VWAP calculations
-- Automated position sizing and risk management
-
-**Current Viability (March 2026): SIGNIFICANTLY DIMINISHED**
-- Polymarket introduced dynamic taker fees in January 2026 specifically targeting this strategy
-- Fee reaches ~3.15% on 50-cent contracts -- exceeds typical arbitrage margin
-- The 500ms taker delay was removed (Feb 18, 2026), but fees now compensate
-- Average opportunity duration collapsed from 12.3 seconds (2024) to 2.7 seconds (Q1 2026)
-- Strategy was highly profitable in 2024-2025 but is now largely neutralized on crypto markets
-- May still work on newly launched market categories before fees expand (March 30, 2026 expansion)
+**Bot 机会：**
+- AI 预测基准锦标赛（2025年起持续进行）
+- 与人类超级预测者的标准化基准对比
+- 可训练预测模型的流水线，后续部署到真实货币平台
+- ForecastBench 集成用于模型评估
 
 ---
 
-## 2.b Structural Arbitrage (Dutch Book / Sum-to-One)
+# 2. 策略深度分析
 
-**Mechanism:**
-In any market with mutually exclusive and exhaustive outcomes, the prices of all outcomes should sum to exactly $1.00. When they sum to less than $1.00, buying all outcomes guarantees profit regardless of resolution. When they sum to more than $1.00, selling/shorting all outcomes profits.
+## 2.a 延迟套利（Latency Arbitrage，价格源利用）
 
-**How it works step-by-step:**
-1. Monitor all outcome prices in multi-outcome markets continuously
-2. Calculate sum of cheapest YES prices across all outcomes
-3. If sum < $1.00 (minus fees): buy YES on all outcomes simultaneously
-4. If sum > $1.00: sell/short YES on all outcomes (requires existing inventory)
-5. At settlement, exactly one outcome pays $1.00; all others pay $0.00
-6. Net profit = $1.00 - total cost of all positions
+**机制：**
+延迟套利利用外部交易所（Binance、Coinbase）上已确认价格变动与 Polymarket 短期加密预测市场之间的时间延迟。当 BTC 在 Binance 上剧烈上涨时，Polymarket 上"BTC 15分钟内上涨"的概率会滞后数毫秒到数秒。Bot 在 Polymarket 价格更新之前买入 YES。
 
-**Example:** In a 4-candidate election market:
-- Candidate A: $0.45, B: $0.25, C: $0.15, D: $0.12
-- Sum = $0.97 --> buy all four for $0.97, receive $1.00 at settlement = 3% guaranteed profit
+**具体运作步骤：**
+1. Bot 通过 WebSocket 实时监控多个加密交易所的现货价格
+2. 检测已确认的动量（如 BTC 价格在30秒内上涨 0.3%）
+3. 同时检查 Polymarket 15分钟 BTC 涨跌市场价格
+4. 如果 Polymarket 赔率尚未调整，则买入方向正确的结果
+5. 在结算时退出（15分钟合约到期结算）或在价格收敛后卖出
 
-**Real Profitability Data (from IMDEA "Unravelling the Probabilistic Forest" paper):**
-- Total structural arbitrage profits: ~$39.6 million (April 2024 - April 2025)
-- Breakdown:
-  - Single condition buying: $5.9 million
-  - Single condition selling: $4.7 million
-  - Multi-market buying YES: $11.1 million
-  - Multi-market buying NO: $17.3 million
-  - Cross-market pairs: $95,000
-- 7,051 conditions exhibited at least one arbitrage opportunity
-- 662 NegRisk markets (out of 1,578) contained opportunities
-- Median profit: ~$0.60 per dollar invested
-- Top wallet: $2.01 million across 4,049 transactions
-- Top 10 accounts: over $8.2 million collectively
-- One single trade by @Tutaaa91 yielded $58,983.36
+**真实盈利数据：**
+- 0x8dxd 钱包：一个月内从 $313 增至 $438,000（2025年12月）
+- 在15分钟合约上胜率 98%
+- 每笔交易 $4,000-$5,000，累计数千笔交易
+- 另一个Bot：8,894 笔交易产生约 $150,000 利润（每笔利润 $16.80，边际 1.5-3%）
 
-**Technical Requirements:**
-- Real-time monitoring of all outcome prices across hundreds of markets
-- Atomic or near-atomic execution across multiple outcomes
-- Batch order API (Polymarket supports up to 15 orders per batch call)
-- Understanding of NegRisk market mechanics
-- LLM-based semantic analysis for detecting related markets (combinatorial arbitrage)
+**技术要求：**
+- 低于100毫秒的执行速度（73% 的套利利润被低于100毫秒的Bot捕获）
+- 同时连接多个交易所的 WebSocket
+- 共置或就近部署服务器（首选纽约数据中心）
+- 实时 VWAP 计算
+- 自动化仓位管理和风险控制
 
-**Current Viability (March 2026): MODERATELY PROFITABLE BUT HIGHLY COMPETITIVE**
-- Opportunities still exist but windows closing in ~200 milliseconds for same-market arb
-- Combinatorial arbitrage (cross-market logical relationships) remains less competed
-- Requires sophisticated NLP to identify logically dependent markets
-- Bid-ask spreads compressed from 4.5% (2023) to 1.2% (2025)
-- Political markets generate highest profits; sports offer more frequent but smaller opportunities
+**当前可行性（2026年3月）：显著减弱**
+- Polymarket 于2026年1月引入动态 Taker 费用，专门针对此策略
+- 在50分合约上费用达到约 3.15%——超过典型套利利润率
+- 500毫秒 Taker 延迟已被移除（2026年2月18日），但费用现已补偿
+- 平均机会窗口从2024年的 12.3 秒缩减到2026年第一季度的 2.7 秒
+- 该策略在2024-2025年高度盈利，但目前在加密市场上已基本被中和
+- 在费用扩展之前（2026年3月30日扩展），可能仍适用于新推出的市场类别
 
 ---
 
-## 2.c Cross-Platform Arbitrage (Polymarket vs Kalshi vs Robinhood)
+## 2.b 结构性套利（Dutch Book / 概率之和为一）
 
-**Mechanism:**
-Different platforms attract different trader populations with different biases, creating persistent price divergence on identical events. US-regulated Kalshi attracts traditional finance participants; Polymarket attracts crypto-native traders. These demographic differences create systematic pricing gaps.
+**机制：**
+在任何具有互斥且穷尽结果的市场中，所有结果的价格之和应恰好等于 $1.00。当总和低于 $1.00 时，买入所有结果可确保无论结算结果如何都能获利。当总和高于 $1.00 时，卖出/做空所有结果即可获利。
 
-**How it works step-by-step:**
-1. Monitor identical events across Polymarket, Kalshi, and Robinhood
-2. Detect price divergence exceeding fee threshold (need >5-6% gross spread for profitability)
-3. Buy the cheaper side on one platform, sell the expensive side on the other
-4. Wait for resolution -- one position pays $1.00, the other pays $0.00
-5. Net profit = $1.00 - combined cost of both positions - fees
+**具体运作步骤：**
+1. 持续监控多结果市场中所有结果的价格
+2. 计算所有结果中最低 YES 价格之和
+3. 如果总和 < $1.00（减去费用）：同时买入所有结果的 YES
+4. 如果总和 > $1.00：卖出/做空所有结果的 YES（需要现有库存）
+5. 结算时，恰好有一个结果支付 $1.00，其余支付 $0.00
+6. 净利润 = $1.00 - 所有头寸的总成本
 
-**Real Example (February 2026):**
-- LA Mayoral election: YES at $0.58 on Kalshi + NO at $0.35 on Polymarket
-- Combined cost: $0.93
-- Guaranteed return: 7.53% regardless of outcome
+**示例：** 在一个4候选人选举市场中：
+- 候选人 A：$0.45，B：$0.25，C：$0.15，D：$0.12
+- 总和 = $0.97 --> 以 $0.97 买入全部四个，结算时获得 $1.00 = 3% 保证利润
 
-**Profitability Data:**
-- Prices diverge by >5 percentage points approximately 15-20% of the time
-- Gaps typically last only 2-7 seconds
-- Sophisticated traders report realistic annual returns of 10-20%
-- Minimum 3-5% gross spread needed after costs:
-  - Kalshi fees: ~1%
-  - Polymarket fees: ~1%
-  - USDC/USD conversion: 0.1-0.3%
-  - Slippage: 0.5-1%
-- Fed rate decision contracts and politically sensitive markets show highest divergence
+**真实盈利数据（来自 IMDEA "Unravelling the Probabilistic Forest" 论文）：**
+- 结构性套利总利润：约 $3960 万（2024年4月 - 2025年4月）
+- 明细：
+  - 单一条件买入：$590 万
+  - 单一条件卖出：$470 万
+  - 多市场买入 YES：$1110 万
+  - 多市场买入 NO：$1730 万
+  - 跨市场配对：$95,000
+- 7,051 个条件出现过至少一次套利机会
+- 1,578 个 NegRisk 市场中有 662 个包含套利机会
+- 中位利润：每投资1美元约 $0.60
+- 顶级钱包：通过 4,049 笔交易获利 $201 万
+- 前10名账户：合计超过 $820 万
+- 单笔最大交易利润：$58,983.36（@Tutaaa91）
 
-**Technical Requirements:**
-- Simultaneous API connections to both platforms
-- Pre-funded accounts on both platforms
-- Real-time spread calculator accounting for all fee layers
-- Fast execution (opportunities close in seconds)
-- Handling of different settlement standards
+**技术要求：**
+- 实时监控数百个市场中所有结果的价格
+- 跨多个结果的原子化或准原子化执行
+- 批量订单 API（Polymarket 支持每次批量调用最多15个订单）
+- 理解 NegRisk 市场机制
+- 基于 LLM 的语义分析，用于检测关联市场（组合套利）
 
-**Current Viability (March 2026): VIABLE BUT NARROWING**
-- ICE's $2B investment bringing institutional capital and compressing spreads
-- Spreads paying 3-5% in 2024 now pay 1-2%
-- Different resolution standards remain a key risk (see Section 5)
-- US residency restrictions on Polymarket complicate execution
-- 78% of opportunities in low-volume markets fail due to execution inefficiency
-- Best opportunities in newly listed markets before price discovery equilibrium
+**当前可行性（2026年3月）：中度盈利但竞争激烈**
+- 机会仍然存在，但同市场套利窗口约 200 毫秒即关闭
+- 组合套利（跨市场逻辑关系）竞争相对较少
+- 需要复杂的 NLP 来识别逻辑上相互依赖的市场
+- 买卖价差从2023年的 4.5% 压缩至2025年的 1.2%
+- 政治市场产生最高利润；体育市场提供更频繁但更小的机会
 
 ---
 
-## 2.d Market Making on Prediction Markets
+## 2.c 跨平台套利（Polymarket vs Kalshi vs Robinhood）
 
-**Mechanism:**
-Market makers continuously post buy and sell orders (quotes) around current prices, profiting from the bid-ask spread rather than directional bets. They provide liquidity and earn the spread on every round-trip (buy then sell or vice versa).
+**机制：**
+不同平台吸引具有不同偏见的不同交易者群体，导致相同事件出现持续性价格偏差。受美国监管的 Kalshi 吸引传统金融参与者，Polymarket 则吸引加密原生交易者。这些人群差异造成系统性定价差距。
 
-**How it works step-by-step:**
-1. Select markets with sufficient volume ($100K+ daily recommended)
-2. Post bid at current price minus half-spread (e.g., bid $0.48)
-3. Post offer at current price plus half-spread (e.g., offer $0.52)
-4. When both sides fill, profit = spread ($0.04)
-5. Continuously adjust quotes based on order flow, news, and inventory
-6. Apply quote skewing when inventory builds up (shift mid-price to encourage reducing trades)
+**具体运作步骤：**
+1. 在 Polymarket、Kalshi 和 Robinhood 上监控相同事件
+2. 检测超过费用阈值的价格偏差（盈利需要 >5-6% 的总价差）
+3. 在一个平台上买入较便宜的一方，在另一个平台上卖出较贵的一方
+4. 等待结算——一个头寸支付 $1.00，另一个支付 $0.00
+5. 净利润 = $1.00 - 两个头寸的总成本 - 费用
 
-**Real Profitability Data:**
-- Typical spread capture: $0.02-$0.06 per round-trip
-- Professional market makers report $150-$300 per day per market with $100K+ volume
-- Additional income from Polymarket's Maker Rebates Program (funded by taker fees)
-- 0% maker fees on Polymarket make this extremely capital-efficient
+**真实案例（2026年2月）：**
+- 洛杉矶市长选举：Kalshi 上 YES $0.58 + Polymarket 上 NO $0.35
+- 总成本：$0.93
+- 保证回报：无论结果如何均为 7.53%
 
-**Capital Requirements and Expected Returns:**
+**盈利数据：**
+- 大约 15-20% 的时间价格偏差超过5个百分点
+- 差距通常仅持续 2-7 秒
+- 成熟交易者报告年化回报率为 10-20%
+- 扣除成本后最低需要 3-5% 的总价差：
+  - Kalshi 费用：约 1%
+  - Polymarket 费用：约 1%
+  - USDC/USD 转换：0.1-0.3%
+  - 滑点：0.5-1%
+- 美联储利率决议合约和政治敏感市场表现出最大偏差
 
-| Capital Level | Approach | Monthly Potential |
+**技术要求：**
+- 同时连接两个平台的 API
+- 两个平台上均有预充值账户
+- 考虑所有费用层级的实时价差计算器
+- 快速执行（机会在几秒内关闭）
+- 处理不同的结算标准
+
+**当前可行性（2026年3月）：可行但空间收窄**
+- ICE 的 $20 亿投资带来机构资本，压缩价差
+- 2024年支付 3-5% 的价差现在仅支付 1-2%
+- 不同的结算标准仍是关键风险（见第5节）
+- Polymarket 的美国居民限制使执行变得复杂
+- 78% 的低交易量市场机会因执行效率低而失败
+- 最佳机会出现在新上市市场，此时价格发现尚未达到均衡
+
+---
+
+## 2.d 预测市场做市（Market Making）
+
+**机制：**
+做市商持续围绕当前价格挂出买卖订单（报价），从买卖价差中获利，而非进行方向性押注。他们提供流动性，并在每次往返交易（先买后卖或反之）中赚取价差。
+
+**具体运作步骤：**
+1. 选择具有足够交易量的市场（建议日交易量 $10万+）
+2. 以当前价格减去半个价差挂出买单（如买入 $0.48）
+3. 以当前价格加上半个价差挂出卖单（如卖出 $0.52）
+4. 当两边都成交时，利润 = 价差（$0.04）
+5. 根据订单流、新闻和库存持续调整报价
+6. 当库存累积时应用报价偏斜（Skewing）——移动中间价以鼓励减少库存方向的交易
+
+**真实盈利数据：**
+- 典型价差捕获：每次往返 $0.02-$0.06
+- 专业做市商报告每个日交易量 $10万+ 的市场每天赚取 $150-$300
+- 来自 Polymarket Maker 返佣计划的额外收入（由 Taker 费用资助）
+- Polymarket 0% Maker 费用使其资本效率极高
+
+**资本要求与预期回报：**
+
+| 资本水平 | 方式 | 月度潜在收益 |
 |---|---|---|
-| $1,000-$5,000 | Single market, learning phase | $50-$200 |
-| $5,000-$25,000 | Multiple markets, semi-automated | $200-$1,000 |
-| $25,000-$100,000 | Full automation, diverse portfolio | $1,000-$5,000 |
-| $100,000+ | Professional cross-platform | $5,000-$20,000+ |
+| $1,000-$5,000 | 单一市场，学习阶段 | $50-$200 |
+| $5,000-$25,000 | 多个市场，半自动化 | $200-$1,000 |
+| $25,000-$100,000 | 全自动化，多元化组合 | $1,000-$5,000 |
+| $100,000+ | 专业跨平台 | $5,000-$20,000+ |
 
-**Technical Requirements:**
-- WebSocket real-time order book monitoring (sub-50ms latency)
-- Professional target: sub-10ms total latency
-- Inventory management system with position limits per market
-- Dynamic hedging across correlated markets
-- News feed integration for pausing quotes during breaking events
-- Automatic order cancellation on rapid price movement (>5% in <1 second)
-- Cancel/replace cycle optimization
+**技术要求：**
+- WebSocket 实时订单簿监控（延迟低于50毫秒）
+- 专业目标：总延迟低于10毫秒
+- 带有每市场仓位限制的库存管理系统
+- 跨相关市场的动态对冲
+- 新闻源集成，用于在突发事件期间暂停报价
+- 价格快速波动时自动撤单（1秒内 >5%）
+- 撤单/替换周期优化
 
-**VPS Specifications (Recommended):**
-- CPU: 4+ cores (AMD EPYC/Ryzen)
-- RAM: 8-16GB
-- Storage: 100GB+ NVMe
-- Network: 1Gbps+ low-latency routing
-- Location: New York data center
-- Uptime: 99.9%+
+**VPS 规格推荐：**
+- CPU：4核+（AMD EPYC/Ryzen）
+- 内存：8-16GB
+- 存储：100GB+ NVMe
+- 网络：1Gbps+ 低延迟路由
+- 位置：纽约数据中心
+- 正常运行时间：99.9%+
 
-**Current Viability (March 2026): THE MOST SUSTAINABLY PROFITABLE STRATEGY**
-- Polymarket's 0% maker fees + maker rebate program actively incentivize this
-- Growing total market volume ($18 billion combined monthly, Feb 2026) creates more opportunity
-- Requires managing adverse selection risk from informed traders
-- Strategy is capital-intensive but relatively lower risk than directional trading
-- Order book depth averaged $2.1 million in Q3 2025 (up from much lower)
-- News can move prediction markets 40-50 points -- making fast quote cancellation essential
-
----
-
-## 2.e AI/LLM Forecasting Edge
-
-**Mechanism:**
-Use large language models and AI systems to generate probability estimates for event outcomes, then trade when the AI's assessment diverges significantly from market prices. This is a fundamentally different approach from structural arbitrage -- it relies on actually being better at predicting outcomes.
-
-**How it works step-by-step:**
-1. Feed market question + context to LLM (GPT-4, Claude, Gemini, or ensemble)
-2. Supplement with real-time data: news, polls, historical base rates, expert analysis
-3. Generate calibrated probability estimate
-4. Compare AI probability to current market price
-5. If divergence exceeds threshold (typically 5-10%), place trade in direction of AI estimate
-6. Size position using Kelly Criterion (typically 0.75x fractional Kelly)
-7. Continuously re-evaluate as new information arrives
-
-**AI Forecasting Accuracy Data:**
-- GPT-4.5 Brier score: 0.101 (lower = better; 0 = perfect, 0.25 = random)
-- Elite human superforecasters: 0.081
-- Gap: 20 percentage points -- closing at ~0.016 Brier points/year
-- Projected AI-superforecaster parity: November 2026 (95% CI: Dec 2025 - Jan 2028)
-- AIA Forecaster: performance statistically indistinguishable from human superforecasters
-- AI-driven trading agents achieved ~20% average returns over week-long periods
-- Prediction tools show accuracy up to 70%+ historically
-- 74% probability an AI wins a major forecasting tournament by end of 2026
-
-**Notable AI Systems:**
-- AIA Forecaster (superforecaster-level on ForecastBench)
-- Polystrat (Polymarket AI agent, Feb 2026): 4,200+ trades/month, up to 376% on individual trades
-- Google DeepMind Decision-Support AI (integrates Google Trends + news)
-- Meta's Prophet (Llama-based reasoning agents)
-- Multi-model ensembles (GPT-4o + Claude + Gemini combinations)
-
-**Technical Requirements:**
-- LLM API access (OpenAI, Anthropic, Google)
-- Real-time news ingestion pipeline (RSS, news APIs, social media)
-- Calibration training on historical forecasting data
-- Ensemble aggregation (Bayesian or weighted average of multiple models)
-- Kelly Criterion position sizing
-- 15+ risk checks before execution (per autonomous bot implementations)
-
-**Current Viability (March 2026): HIGH AND GROWING**
-- AI forecasting accuracy is rapidly improving
-- >30% of Polymarket wallets already using AI agents
-- Multi-model ensembles outperform single models
-- Key edge: AI trades 24/7, processes information faster than humans
-- 37% of Polystrat agents showed positive P&L vs. 7-13% of human traders
-- Best applied to information-rich markets (politics, macro) where AI can aggregate diverse signals
-- Diminishing edge as more AI agents enter (eventual convergence to efficient prices)
+**当前可行性（2026年3月）：最具可持续盈利能力的策略**
+- Polymarket 的 0% Maker 费用 + Maker 返佣计划主动激励此策略
+- 不断增长的总市场交易量（2026年2月合计月交易量 $180 亿）创造更多机会
+- 需要管理来自知情交易者的逆向选择（Adverse Selection）风险
+- 策略资本密集但风险相对低于方向性交易
+- 订单簿深度在2025年第三季度平均为 $210 万（较之前大幅增长）
+- 新闻可使预测市场波动 40-50 个点——快速撤单至关重要
 
 ---
 
-## 2.f Event-Driven Trading (News/Sentiment)
+## 2.e AI/LLM 预测优势
 
-**Mechanism:**
-Monitor breaking news and social media in real time using NLP. When a market-relevant event is detected, trade before the market fully prices in the new information. The edge comes from processing speed -- reacting to news faster than human traders.
+**机制：**
+利用大语言模型和 AI 系统生成事件结果的概率估计，然后在 AI 评估与市场价格存在显著偏差时进行交易。这与结构性套利有本质区别——它依赖于实际上更准确地预测结果。
 
-**How it works step-by-step:**
-1. Ingest real-time data from news APIs, RSS feeds, social media (Twitter/X), official announcements
-2. NLP model classifies: relevant/irrelevant, sentiment, entity extraction, impact assessment
-3. Map news to specific prediction markets (e.g., "Fed raises rates" --> interest rate markets)
-4. Estimate probability shift from current market price
-5. Execute trade within milliseconds of news detection
-6. Close position once market converges to new equilibrium
+**具体运作步骤：**
+1. 将市场问题 + 上下文输入 LLM（GPT-4、Claude、Gemini 或集成模型）
+2. 补充实时数据：新闻、民调、历史基础率、专家分析
+3. 生成校准后的概率估计
+4. 将 AI 概率与当前市场价格进行比较
+5. 如果偏差超过阈值（通常 5-10%），按 AI 估计方向下单
+6. 使用 Kelly Criterion（凯利公式）确定仓位大小（通常使用 0.75 倍分数凯利）
+7. 随着新信息到来持续重新评估
 
-**Performance Data:**
-- 70%+ of prediction market bots built using Python (due to ML ecosystem)
-- NLP-powered bots outperform manual traders on time-sensitive markets
-- Edge measured in seconds to minutes (vs. hours for human reaction)
-- Combined with AI forecasting, some systems achieve 20%+ weekly returns in experiments
+**AI 预测准确度数据：**
+- GPT-4.5 Brier 分数：0.101（越低越好；0 = 完美，0.25 = 随机）
+- 精英人类超级预测者：0.081
+- 差距：20个百分点——每年以约 0.016 Brier 分的速度缩小
+- 预计 AI 与超级预测者持平时间：2026年11月（95% 置信区间：2025年12月 - 2028年1月）
+- AIA Forecaster：表现与人类超级预测者在统计上无显著差异
+- AI 驱动的交易代理在为期一周的时段内实现了约 20% 的平均回报
+- 预测工具历史准确率高达 70%+
+- AI 在2026年底前赢得主要预测锦标赛的概率为 74%
 
-**Technical Requirements:**
-- Real-time news API subscriptions (Reuters, Bloomberg, Newsdata.io)
-- Twitter/X streaming API or firehose access
-- NLP model for sentiment and entity extraction (fine-tuned LLM or BERT variant)
-- Market mapping database (news entity --> relevant prediction market)
-- Low-latency execution pipeline
-- False positive filtering (critical -- bad news interpretation = losses)
+**知名 AI 系统：**
+- AIA Forecaster（在 ForecastBench 上达到超级预测者水平）
+- Polystrat（Polymarket AI 代理，2026年2月）：月交易 4,200+ 笔，单笔交易最高回报 376%
+- Google DeepMind 决策支持 AI（整合 Google Trends + 新闻）
+- Meta 的 Prophet（基于 Llama 的推理代理）
+- 多模型集成（GPT-4o + Claude + Gemini 组合）
 
-**Current Viability (March 2026): MODERATE -- HIGHLY COMPETITIVE**
-- Most effective on long-duration markets (politics, policy) where news genuinely shifts probabilities
-- Less effective on short-term crypto markets (now fee-protected)
-- Requires significant NLP infrastructure
-- Risk of "news noise" -- many events appear significant but don't move probabilities
-- Key differentiator: quality of news interpretation, not just speed
+**技术要求：**
+- LLM API 访问（OpenAI、Anthropic、Google）
+- 实时新闻摄取流水线（RSS、新闻 API、社交媒体）
+- 基于历史预测数据的校准训练
+- 集成聚合（贝叶斯或多模型加权平均）
+- Kelly Criterion 仓位管理
+- 执行前 15+ 项风险检查（按自主Bot实现）
 
----
-
-## 2.g Copy Trading / Whale Following
-
-**Mechanism:**
-All Polymarket trades are publicly visible on the Polygon blockchain. By identifying consistently profitable wallets ("whales" or "smart money") and automatically replicating their trades, copy traders piggyback on superior analysis without doing their own research.
-
-**How it works step-by-step:**
-1. Analyze on-chain data to identify consistently profitable wallets
-2. Monitor these wallets in real time for new trades
-3. When a tracked wallet places a trade, automatically replicate it
-4. Adjust position size based on confidence (wallet's historical accuracy)
-5. Apply risk limits and diversification constraints
-
-**Available Tools (as of March 2026):**
-- Polycop: Sub-second replication, 75% accuracy in following high-win-rate wallets
-- Specula: "World's most advanced copy trading bot" -- Conviction Score Engine, Cascade Alert System, Ghost Wallet Discovery, Arbitrage Scanner
-- DropsBot: Telegram-based whale tracking and alerts
-
-**Performance Data:**
-- 14 of 20 most profitable wallets on Polymarket are bots
-- Successful copy trading depends entirely on wallet selection
-- Risk: whales may change strategies, close positions early, or use multiple wallets
-- December 2025: Researchers found malicious code in a popular GitHub copy trading bot stealing private keys
-
-**Technical Requirements:**
-- On-chain monitoring (Polygon block explorer, custom indexer)
-- Wallet scoring/ranking system (win rate, ROI, Sharpe ratio)
-- Sub-second trade replication
-- Mempool monitoring for frontrunning protection
-- Position management across multiple copied wallets
-
-**Current Viability (March 2026): MODERATE -- HIGH ACCESSIBILITY BUT LIMITED ALPHA**
-- Easiest strategy for retail traders to implement
-- Limited alpha -- by the time you copy, the price has already moved
-- Vulnerable to adversarial behavior (whales can manipulate followers)
-- Sub-second replication is critical but insufficient against market impact
-- Best used as a signal source combined with independent analysis
-- Security risk from third-party bot code (key theft, malicious dependencies)
+**当前可行性（2026年3月）：高且持续增长**
+- AI 预测准确度正在快速提升
+- Polymarket 上超过 30% 的钱包已在使用 AI 代理
+- 多模型集成优于单一模型
+- 关键优势：AI 全天候交易，处理信息速度快于人类
+- 37% 的 Polystrat 代理显示正向盈亏，相比人类交易者的 7-13%
+- 最适合信息密集型市场（政治、宏观经济），AI 可聚合多元化信号
+- 随着更多 AI 代理进入，优势将递减（最终收敛至有效价格）
 
 ---
 
-# 3. SPECIFIC BOT CASES WITH DETAILED ANALYSIS
+## 2.f 事件驱动交易（新闻/情绪分析）
 
-## 3.1 The $313 --> $438K Latency Arbitrage Bot (Wallet 0x8dxd)
+**机制：**
+使用 NLP 实时监控突发新闻和社交媒体。当检测到市场相关事件时，在市场完全定价新信息之前进行交易。优势来自处理速度——比人类交易者更快地对新闻做出反应。
 
-**Timeline:** December 2025 - January 2026
+**具体运作步骤：**
+1. 从新闻 API、RSS 源、社交媒体（Twitter/X）、官方公告实时摄取数据
+2. NLP 模型分类：相关/不相关、情绪倾向、实体提取、影响评估
+3. 将新闻映射到特定预测市场（如"美联储加息" --> 利率市场）
+4. 估计相对当前市场价格的概率变动
+5. 在新闻检测后数毫秒内执行交易
+6. 一旦市场收敛到新均衡即平仓
 
-**Exact Mechanism:**
-This bot exclusively traded BTC, ETH, and SOL 15-minute up/down prediction markets on Polymarket. It exploited a tiny window where Polymarket's internal pricing lagged confirmed spot momentum on major crypto exchanges.
+**表现数据：**
+- 70%+ 的预测市场Bot使用 Python 构建（因 ML 生态系统）
+- NLP 驱动的Bot在时间敏感的市场中优于手动交易者
+- 优势以秒到分钟计（相比人类反应需要数小时）
+- 与 AI 预测结合，部分系统在实验中实现 20%+ 的周回报
 
-**Technical Operation:**
-1. Connected via WebSocket to Binance, Coinbase, and other major exchanges for sub-millisecond spot price feeds
-2. Simultaneously monitored Polymarket's 15-minute crypto contract prices
-3. When spot prices confirmed directional momentum (e.g., BTC rising 0.2%+ in seconds), the bot checked if Polymarket odds still hovered near 50/50
-4. Placed $4,000-$5,000 bets per trade on the directionally-correct outcome
-5. Achieved a 98% win rate across thousands of trades
+**技术要求：**
+- 实时新闻 API 订阅（Reuters、Bloomberg、Newsdata.io）
+- Twitter/X streaming API 或 firehose 访问
+- 用于情绪和实体提取的 NLP 模型（微调 LLM 或 BERT 变体）
+- 市场映射数据库（新闻实体 --> 相关预测市场）
+- 低延迟执行流水线
+- 误报过滤（至关重要——错误的新闻解读 = 亏损）
 
-**Why It Worked:**
-- Polymarket's zero-fee structure on crypto markets at the time meant no friction
-- 15-minute contracts resolved quickly, enabling rapid capital recycling
-- The bot needed only a tiny edge (1-3%) per trade, but the near-perfect win rate compounded returns dramatically
-- Under the previous fee structure, the strategy was essentially risk-free once directional momentum was confirmed
-
-**What Killed It:**
-- Polymarket's January 2026 dynamic taker fee introduction -- specifically designed to target this strategy
-- Fee of ~3.15% at 50-cent contracts exceeds the typical 1-3% arbitrage margin
-- The bot's strategy became unprofitable at scale
-
-**Key Lesson:** This represents the classic HFT pattern -- a structural edge that generates extraordinary returns until the platform patches it.
-
----
-
-## 3.2 Theo/Fredi9999 ($85M+ Profits)
-
-**Important Clarification:** Theo was NOT a trading bot -- he was a sophisticated human trader using information arbitrage.
-
-**The Trader:** A French former Wall Street professional operating under the Polymarket handle "Fredi9999" with at least 11 associated accounts (identified by Chainalysis research).
-
-**The Strategy:**
-Theo commissioned YouGov to conduct a proprietary poll in three swing states (Pennsylvania, Michigan, Wisconsin) using the "neighbor effect" methodology -- asking respondents "Who do you think your neighbor will vote for?" rather than "Who will you vote for?" This methodology accounts for "shy Trump voters" who won't admit their preference but will attribute it to neighbors.
-
-**Execution:**
-- Polling cost: less than $100,000
-- When all public polls showed Harris and Trump neck-and-neck, Theo sold nearly all liquid assets
-- Raised $80 million and bet it all on Trump to win on Polymarket
-- Election night result: ~$85 million net profit
-
-**Key Insight:** This was information arbitrage (superior private polling vs. public consensus), not algorithmic trading. However, the case demonstrates that prediction markets reward superior information -- whether generated by humans or AI systems.
-
-**Investment Return:** Less than $100K in polling --> $85M profit, potentially the highest ROI from market research in history.
+**当前可行性（2026年3月）：中等——竞争激烈**
+- 在长期市场（政治、政策）中最有效，因为新闻确实会改变概率
+- 在短期加密市场中效果较差（现已有费用保护）
+- 需要大量 NLP 基础设施
+- "新闻噪音"风险——许多事件看似重要但不会改变概率
+- 关键差异化因素：新闻解读质量，而非仅仅是速度
 
 ---
 
-## 3.3 The $40M Cumulative Arbitrage Extraction
+## 2.g 跟单交易 / 巨鲸跟踪（Copy Trading / Whale Following）
 
-**Source:** "Unravelling the Probabilistic Forest: Arbitrage in Prediction Markets" (IMDEA Networks Institute, August 2025, AFT 2025 Conference)
+**机制：**
+所有 Polymarket 交易在 Polygon 区块链上公开可见。通过识别持续盈利的钱包（"巨鲸"或"聪明钱"）并自动复制其交易，跟单者无需自己研究即可搭便车。
 
-**Methodology:** Analyzed 86 million bets on Polymarket across markets resolving between April 1, 2024 and April 1, 2025.
+**具体运作步骤：**
+1. 分析链上数据以识别持续盈利的钱包
+2. 实时监控这些钱包的新交易
+3. 当被追踪钱包下单时，自动复制交易
+4. 根据置信度（钱包历史准确率）调整仓位大小
+5. 应用风险限制和分散化约束
 
-**Total Realized Profit: ~$39.6 million**
+**可用工具（截至2026年3月）：**
+- Polycop：亚秒级复制，跟踪高胜率钱包准确率 75%
+- Specula："全球最先进的跟单Bot"——置信度评分引擎、级联警报系统、幽灵钱包发现、套利扫描器
+- DropsBot：基于 Telegram 的巨鲸追踪和警报
 
-**Breakdown by Strategy Type:**
-| Strategy | Profit |
+**表现数据：**
+- Polymarket 上最赚钱的20个钱包中有14个是Bot
+- 跟单交易的成功完全取决于钱包选择
+- 风险：巨鲸可能更换策略、提前平仓或使用多个钱包
+- 2025年12月：研究人员在一个流行的 GitHub 跟单Bot中发现恶意代码窃取私钥
+
+**技术要求：**
+- 链上监控（Polygon 区块浏览器、自定义索引器）
+- 钱包评分/排名系统（胜率、ROI、夏普比率）
+- 亚秒级交易复制
+- 内存池（Mempool）监控以防抢跑
+- 跨多个被复制钱包的仓位管理
+
+**当前可行性（2026年3月）：中等——易于入门但 Alpha 有限**
+- 散户交易者最容易实施的策略
+- Alpha 有限——等你复制时，价格已经变动
+- 容易受到对抗性行为影响（巨鲸可操控跟随者）
+- 亚秒级复制至关重要但不足以抵消市场冲击
+- 最适合作为信号来源，配合独立分析使用
+- 第三方Bot代码存在安全风险（密钥窃取、恶意依赖项）
+
+---
+
+# 3. 具体Bot案例详细分析
+
+## 3.1 $313 --> $438K 延迟套利Bot（钱包 0x8dxd）
+
+**时间线：** 2025年12月 - 2026年1月
+
+**具体机制：**
+该Bot专门交易 Polymarket 上 BTC、ETH 和 SOL 的 15 分钟涨跌预测市场。它利用了 Polymarket 内部定价滞后于主要加密交易所已确认现货动量的微小窗口。
+
+**技术运作：**
+1. 通过 WebSocket 连接 Binance、Coinbase 和其他主要交易所获取亚毫秒级现货价格数据
+2. 同时监控 Polymarket 的 15 分钟加密合约价格
+3. 当现货价格确认方向性动量（如 BTC 在数秒内上涨 0.2%+）时，Bot检查 Polymarket 赔率是否仍在 50/50 附近
+4. 在方向正确的结果上每笔下注 $4,000-$5,000
+5. 在数千笔交易中实现 98% 的胜率
+
+**为什么有效：**
+- 当时 Polymarket 在加密市场上的零费用结构意味着无摩擦
+- 15分钟合约快速结算，实现资金快速周转
+- Bot仅需每笔交易很小的边际优势（1-3%），但近乎完美的胜率使回报呈戏剧性复合增长
+- 在之前的费用结构下，一旦方向性动量被确认，该策略基本上是无风险的
+
+**致命因素：**
+- Polymarket 2026年1月引入动态 Taker 费用——专门针对此策略设计
+- 50分合约上约 3.15% 的费用超过了典型的 1-3% 套利利润率
+- 该Bot的策略在大规模运作时变得无利可图
+
+**关键教训：** 这代表了经典的高频交易模式——一个结构性优势产生超额回报，直到平台修补漏洞。
+
+---
+
+## 3.2 Theo/Fredi9999（$8500万+ 利润）
+
+**重要说明：** Theo 并非交易Bot——他是一位使用信息套利的高水平人类交易者。
+
+**交易者：** 一位法国前华尔街专业人士，在 Polymarket 上使用"Fredi9999"用户名，至少有11个关联账户（由 Chainalysis 研究识别）。
+
+**策略：**
+Theo 委托 YouGov 在三个摇摆州（宾夕法尼亚、密歇根、威斯康星）进行了一项专有民调，使用"邻居效应"方法论——询问受访者"你认为你的邻居会投给谁？"而非"你会投给谁？"。这种方法论解释了"害羞的特朗普选民"——他们不愿承认自己的偏好，但会将其归因于邻居。
+
+**执行：**
+- 民调成本：不到 $100,000
+- 当所有公开民调显示 Harris 和 Trump 不相上下时，Theo 卖掉了几乎所有流动资产
+- 筹集 $8000 万，全部押注 Trump 在 Polymarket 上获胜
+- 选举之夜结果：净利润约 $8500 万
+
+**关键洞察：** 这是信息套利（优于公众共识的私有民调），而非算法交易。然而，该案例证明了预测市场奖励优越信息——无论是由人类还是 AI 系统产生的。
+
+**投资回报：** 不到 $10 万的民调费用 --> $8500 万利润，可能是市场研究史上最高的投资回报率。
+
+---
+
+## 3.3 $4000万累计套利提取
+
+**来源：** "Unravelling the Probabilistic Forest: Arbitrage in Prediction Markets"（IMDEA Networks Institute，2025年8月，AFT 2025 大会）
+
+**方法论：** 分析了 Polymarket 上 8600 万笔赌注，涵盖2024年4月1日至2025年4月1日期间结算的市场。
+
+**已实现总利润：约 $3960 万**
+
+**按策略类型分类：**
+| 策略 | 利润 |
 |---|---|
-| Multi-market buying NO | $17.3 million |
-| Multi-market buying YES | $11.1 million |
-| Single condition buying | $5.9 million |
-| Single condition selling | $4.7 million |
-| Cross-market pairs | $95,000 |
+| 多市场买入 NO | $1730 万 |
+| 多市场买入 YES | $1110 万 |
+| 单一条件买入 | $590 万 |
+| 单一条件卖出 | $470 万 |
+| 跨市场配对 | $95,000 |
 
-**Key Findings:**
-- 7,051 conditions exhibited at least one arbitrage opportunity
-- 662 out of 1,578 NegRisk markets contained opportunities
-- 13 dependent market pairs identified during U.S. election period alone
-- Top wallet: $2.01 million from 4,049 transactions
-- Top 10 accounts: $8.2+ million collectively
-- Largest single trade profit: $58,983.36 (by @Tutaaa91)
-- Politics markets dominated profit extraction; sports offered more frequent but smaller opportunities
-- Researchers used DeepSeek-R1 LLM for semantic analysis to detect market dependencies
-- On-chain VWAP pricing with 1-block windows and 950-block (~1 hour) observation windows
-
----
-
-## 3.4 The 8,894-Trade Structural Arbitrage Bot
-
-**Reported by CoinDesk (February 2026):**
-
-**Performance:**
-- 8,894 trades executed without human intervention
-- ~$150,000 total profit
-- ~$16.80 profit per trade
-- 1.5-3% edge per trade
-- ~$1,000 deployed per round-trip
-
-**Mechanism:**
-Exploited moments when YES and NO contracts briefly summed to less than $1.00 on Polymarket's 5-minute crypto prediction contracts. The bot bought both sides simultaneously, locking in risk-free profit at settlement.
-
-**Market Context:**
-- Order book depth: $5,000-$15,000 per side on five-minute contracts
-- Historical parallel: BitMEX delisted similar short-duration "up/down" contracts in the late 2010s after quantitative traders extracted systematic edges
+**关键发现：**
+- 7,051 个条件出现过至少一次套利机会
+- 1,578 个 NegRisk 市场中有 662 个包含机会
+- 仅在美国大选期间就识别出 13 个相关市场对
+- 顶级钱包：通过 4,049 笔交易获利 $201 万
+- 前10名账户：合计 $820 万+
+- 单笔最大交易利润：$58,983.36（@Tutaaa91）
+- 政治市场主导利润提取；体育市场提供更频繁但更小的机会
+- 研究人员使用 DeepSeek-R1 LLM 进行语义分析以检测市场依赖关系
+- 链上 VWAP 定价使用 1 区块窗口和 950 区块（约1小时）观察窗口
 
 ---
 
-## 3.5 AI Forecasting Bots on Manifold
+## 3.4 8,894笔交易的结构性套利Bot
 
-**The Weekend Bot (March 2025):**
-- Built in a few hours using free tools and simple LLM prompting
-- Ranked 4th in Manifold's Platinum Sage Gremlins league
-- 10x'd its starting mana in two months
-- Strategy: Feed market questions to LLM, compare output probability to market price, trade on divergence
+**CoinDesk 报道（2026年2月）：**
 
-**Manifold Bot Competition:**
-- Official competition with M$100K+ in prizes
-- At least top 5 bots receive prizes
-- Tests various approaches: LLM forecasting, market making, arbitrage
+**表现：**
+- 无需人工干预执行 8,894 笔交易
+- 总利润约 $150,000
+- 每笔交易利润约 $16.80
+- 每笔交易边际 1.5-3%
+- 每次往返部署约 $1,000
 
-**Polystrat (Polymarket, February 2026):**
-- Autonomous AI agent by Valory/Olas Protocol
-- 4,200+ trades in first month
-- Up to 376% return on individual trades
-- 37% of agents showed positive P&L (vs. 7-13% of human traders)
-- Trades 24/7 on behalf of users who self-custody
+**机制：**
+利用 Polymarket 5 分钟加密预测合约中 YES 和 NO 合约短暂总和低于 $1.00 的时刻。Bot同时买入双方，在结算时锁定无风险利润。
+
+**市场背景：**
+- 订单簿深度：五分钟合约每侧 $5,000-$15,000
+- 历史先例：BitMEX 在2010年代末期下架了类似的短期"涨跌"合约，因为量化交易者系统性地提取了优势
 
 ---
 
-# 4. TECHNICAL IMPLEMENTATION DETAILS
+## 3.5 Manifold 上的 AI 预测Bot
 
-## 4.1 Polymarket CLOB API Specifics
+**周末Bot（2025年3月）：**
+- 用数小时使用免费工具和简单 LLM 提示构建
+- 在 Manifold 白金 Sage Gremlins 联赛中排名第4
+- 两个月内将起始 mana 增加了10倍
+- 策略：将市场问题输入 LLM，将输出概率与市场价格比较，在偏差时交易
 
-**Base URLs:**
+**Manifold Bot 竞赛：**
+- 官方竞赛，奖金 M$100K+
+- 至少前5名Bot获得奖励
+- 测试各种方法：LLM 预测、做市、套利
 
-| Service | URL | Auth |
+**Polystrat（Polymarket，2026年2月）：**
+- Valory/Olas Protocol 的自主 AI 代理
+- 首月 4,200+ 笔交易
+- 单笔交易最高回报 376%
+- 37% 的代理显示正向盈亏（相比人类交易者的 7-13%）
+- 代表自托管用户全天候交易
+
+---
+
+# 4. 技术实现细节
+
+## 4.1 Polymarket CLOB API 详情
+
+**基础 URL：**
+
+| 服务 | URL | 认证 |
 |---|---|---|
-| CLOB API | `https://clob.polymarket.com` | Trading only |
-| Gamma API | `https://gamma-api.polymarket.com` | None |
-| Data API | `https://data-api.polymarket.com` | None |
-| Bridge API | `https://bridge.polymarket.com` | Required |
+| CLOB API | `https://clob.polymarket.com` | 仅交易 |
+| Gamma API | `https://gamma-api.polymarket.com` | 无 |
+| Data API | `https://data-api.polymarket.com` | 无 |
+| Bridge API | `https://bridge.polymarket.com` | 需要 |
 
-**WebSocket Channels:**
+**WebSocket 频道：**
 
-| Channel | Endpoint | Auth |
+| 频道 | 端点 | 认证 |
 |---|---|---|
-| Market | `wss://ws-subscriptions-clob.polymarket.com/ws/market` | No |
-| User | `wss://ws-subscriptions-clob.polymarket.com/ws/user` | Yes |
-| Sports | `wss://sports-api.polymarket.com/ws` | No |
-| RTDS | `wss://ws-live-data.polymarket.com` | Optional |
+| Market | `wss://ws-subscriptions-clob.polymarket.com/ws/market` | 否 |
+| User | `wss://ws-subscriptions-clob.polymarket.com/ws/user` | 是 |
+| Sports | `wss://sports-api.polymarket.com/ws` | 否 |
+| RTDS | `wss://ws-live-data.polymarket.com` | 可选 |
 
-**Authentication:** EIP-712 signed messages with five L2 headers:
-- `POLY-ADDRESS`, `POLY-SIGNATURE`, `POLY-TIMESTAMP`, `POLY-API-KEY`, `POLY-PASSPHRASE`
-- Wallet signature types: 0 (EOA/MetaMask), 1 (Email/Magic), 2 (Browser/Gnosis Safe)
+**认证方式：** EIP-712 签名消息，包含五个 L2 请求头：
+- `POLY-ADDRESS`、`POLY-SIGNATURE`、`POLY-TIMESTAMP`、`POLY-API-KEY`、`POLY-PASSPHRASE`
+- 钱包签名类型：0（EOA/MetaMask）、1（Email/Magic）、2（Browser/Gnosis Safe）
 
-**Rate Limits (Cloudflare-enforced, sliding windows):**
+**速率限制（Cloudflare 强制执行，滑动窗口）：**
 
-| Endpoint | Limit |
+| 端点 | 限制 |
 |---|---|
-| Overall | 15,000 requests / 10 seconds |
-| POST /order | 3,500/10s burst + 36,000/10min sustained |
-| /book | 1,500/10s |
-| /price | 1,500/10s |
-| CLOB general | 9,000/10s |
-| Gamma general | 4,000/10s |
-| Data general | 1,000/10s |
+| 总体 | 15,000 请求 / 10 秒 |
+| POST /order | 3,500/10秒 突发 + 36,000/10分钟 持续 |
+| /book | 1,500/10秒 |
+| /price | 1,500/10秒 |
+| CLOB 通用 | 9,000/10秒 |
+| Gamma 通用 | 4,000/10秒 |
+| Data 通用 | 1,000/10秒 |
 
-- Exceeded limits are **throttled** (delayed/queued), not immediately rejected
-- WebSocket connections do NOT count against REST rate limits
-- Response headers: `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`
+- 超出限制的请求会被**限流**（延迟/排队），而非立即拒绝
+- WebSocket 连接不计入 REST 速率限制
+- 响应头：`X-RateLimit-Limit`、`X-RateLimit-Remaining`、`X-RateLimit-Reset`
 
-**Order Types:**
-- GTC (Good Til Cancelled) -- rests on book
-- FOK (Fill or Kill) -- complete execution or reject
-- FAK (Fill and Kill) -- partial fill OK, remainder cancelled
-- Post-only -- maker-only flag (cannot combine with FOK/FAK)
-- Batch operations: up to 15 orders per single `POST /orders` request (increased from 5 in 2025)
-- Market orders: simulated by setting marketable prices against existing liquidity
+**订单类型：**
+- GTC（Good Til Cancelled，撤销前有效）——挂在订单簿上
+- FOK（Fill or Kill，全部成交或撤销）——必须完全执行否则拒绝
+- FAK（Fill and Kill，部分成交即撤销）——允许部分成交，余量撤销
+- Post-only（仅做市商模式）——不能与 FOK/FAK 组合使用
+- 批量操作：单次 `POST /orders` 请求最多15个订单（2025年从5个增加）
+- 市价单：通过设置可与现有流动性成交的价格来模拟
 
-**Heartbeat:** PING every 10 seconds for market/user WebSocket channels
+**心跳：** 每10秒对 market/user WebSocket 频道发送 PING
 
-**Key Gamma API Fields for Market Discovery:**
-- `question` -- market text
-- `clobTokenIds` -- outcome token IDs
-- `outcomePrices` -- current prices (JSON string)
-- `volume` -- USDC trading volume
-- `liquidity` -- available liquidity
-- `endDate` -- resolution time
-- `conditionId` -- on-chain identifier
-- No subscription limit (previously 100 tokens, now unlimited)
+**用于市场发现的关键 Gamma API 字段：**
+- `question` —— 市场题目
+- `clobTokenIds` —— 结果代币 ID
+- `outcomePrices` —— 当前价格（JSON 字符串）
+- `volume` —— USDC 交易量
+- `liquidity` —— 可用流动性
+- `endDate` —— 结算时间
+- `conditionId` —— 链上标识符
+- 无订阅限制（之前限制100个代币，现在无限制）
 
-**Builder Program:** Tiered on contributed volume; provides higher rate limits and volume-based rewards.
+**Builder Program（建设者计划）：** 按贡献交易量分级；提供更高的速率限制和基于交易量的奖励。
 
-**Relayer Client:** Enables gasless order submission (users don't need MATIC for gas).
-
----
-
-## 4.2 Kalshi API Details
-
-**Base URLs:**
-- REST: `https://api.kalshi.com/trade-api/v2`
-- WebSocket: `wss://api.kalshi.com/trade-api/ws/v2`
-- Demo REST: `https://demo-api.kalshi.co/trade-api/v2`
-- Demo WS: `wss://demo-api.kalshi.co/trade-api/ws/v2`
-
-**Authentication:**
-- RSA key-pair signing (generate in Kalshi account settings)
-- Every request must be signed; tokens expire every 30 minutes
-- Exponential backoff required on 429 (rate limit exceeded) responses
-
-**REST Endpoint Groups:** api-keys, market, orders, portfolio, multivariate, events, exchange
-
-**Rate Limits:** Tiered based on account type. Traders must demonstrate ability to self-limit load and monitor API usage in near real-time.
-
-**FIX Protocol:** FIX 4.4 available for institutional connectivity (contact Kalshi directly for certification).
+**Relayer Client（中继客户端）：** 支持免 Gas 订单提交（用户不需要 MATIC 支付 Gas 费）。
 
 ---
 
-## 4.3 Infrastructure Requirements
+## 4.2 Kalshi API 详情
 
-**Minimum VPS Specifications:**
+**基础 URL：**
+- REST：`https://api.kalshi.com/trade-api/v2`
+- WebSocket：`wss://api.kalshi.com/trade-api/ws/v2`
+- 演示 REST：`https://demo-api.kalshi.co/trade-api/v2`
+- 演示 WS：`wss://demo-api.kalshi.co/trade-api/ws/v2`
 
-| Component | Minimum | Recommended |
+**认证方式：**
+- RSA 密钥对签名（在 Kalshi 账户设置中生成）
+- 每个请求必须签名；令牌每30分钟过期
+- 收到 429（速率限制超出）响应时需要指数退避
+
+**REST 端点分组：** api-keys、market、orders、portfolio、multivariate、events、exchange
+
+**速率限制：** 根据账户类型分级。交易者必须展示自我限制负载和近实时监控 API 使用的能力。
+
+**FIX 协议：** FIX 4.4 可用于机构连接（需直接联系 Kalshi 进行认证）。
+
+---
+
+## 4.3 基础设施要求
+
+**最低 VPS 规格：**
+
+| 组件 | 最低配置 | 推荐配置 |
 |---|---|---|
-| CPU | 2 cores | 4+ cores (AMD EPYC/Ryzen) |
-| RAM | 4GB | 8-16GB |
-| Storage | 50GB SSD | 100GB+ NVMe |
-| Network | 1Gbps | 1Gbps+ low-latency |
-| Location | US East Coast | New York data center |
-| Uptime | 99.9%+ | 99.99%+ |
+| CPU | 2 核 | 4核+（AMD EPYC/Ryzen） |
+| 内存 | 4GB | 8-16GB |
+| 存储 | 50GB SSD | 100GB+ NVMe |
+| 网络 | 1Gbps | 1Gbps+ 低延迟 |
+| 位置 | 美国东海岸 | 纽约数据中心 |
+| 正常运行时间 | 99.9%+ | 99.99%+ |
 
-**Latency Targets:**
-- Polymarket WebSocket: <50ms achievable
-- Professional target: sub-10ms total (data reception + computation + order transmission + confirmation)
-- Achievable VPS latency: 0.52ms to 30ms with proper deployment
+**延迟目标：**
+- Polymarket WebSocket：可实现 <50ms
+- 专业目标：总延迟低于10毫秒（数据接收 + 计算 + 订单传输 + 确认）
+- 可实现的 VPS 延迟：合理部署下 0.52ms 至 30ms
 
-**Development Stack:**
-- Primary: Python (py-clob-client, websockets, pandas, numpy, asyncio)
-- High-performance: Rust (rs-clob-client, polymarket-client-sdk) or C++
-- Official SDKs: Python, TypeScript (`@polymarket/clob-client`), Rust
+**开发技术栈：**
+- 主力：Python（py-clob-client、websockets、pandas、numpy、asyncio）
+- 高性能：Rust（rs-clob-client、polymarket-client-sdk）或 C++
+- 官方 SDK：Python、TypeScript（`@polymarket/clob-client`）、Rust
 
 ---
 
-## 4.4 Key Open-Source Frameworks
+## 4.4 关键开源框架
 
-| Framework | Language | Capabilities | GitHub |
+| 框架 | 语言 | 功能 | GitHub |
 |---|---|---|---|
-| py-clob-client | Python | Official Polymarket SDK, full API coverage | Polymarket/py-clob-client |
-| rs-clob-client | Rust | Official Rust SDK, strongly-typed | Polymarket/rs-clob-client |
-| Polymarket Agents | Python | AI agent framework, LLM integration, news retrieval | Polymarket/agents |
-| PolyClaw | Python | Arbitrage + hedge discovery, contrapositive logic | OpenClaw framework |
-| Polyseer | Python | Multi-agent Bayesian research, Polymarket + Kalshi | Research-focused |
-| OctoBot | Python | Multi-strategy, visual dashboard, backtesting | Community plugins ($49-99/mo premium) |
-| NautilusTrader | Python/Rust | Institutional-grade, sub-millisecond latency | nautilustrader.io |
-| Kalshi News Bot | Python | ~300 lines, Claude AI for news analysis | Community |
-| polymarket-cli | Rust | Official CLI, JSON output, interactive shell | Polymarket |
-| Autonomous AI Bot | Python | Multi-model ensemble (GPT-4o + Claude + Gemini), 15+ risk checks, whale tracking, Kelly sizing, 9-tab dashboard | Community |
-| Metaculus forecasting-tools | Python | Forecasting bot framework, API wrapper, benchmarking | Metaculus/forecasting-tools |
-| Manifold market-maker | Python | Official Manifold market making bot | manifoldmarkets/market-maker |
+| py-clob-client | Python | Polymarket 官方 SDK，完整 API 覆盖 | Polymarket/py-clob-client |
+| rs-clob-client | Rust | 官方 Rust SDK，强类型 | Polymarket/rs-clob-client |
+| Polymarket Agents | Python | AI 代理框架，LLM 集成，新闻检索 | Polymarket/agents |
+| PolyClaw | Python | 套利 + 对冲发现，逆否逻辑 | OpenClaw framework |
+| Polyseer | Python | 多代理贝叶斯研究，Polymarket + Kalshi | 研究导向 |
+| OctoBot | Python | 多策略，可视化仪表盘，回测 | 社区插件（$49-99/月高级版） |
+| NautilusTrader | Python/Rust | 机构级，亚毫秒延迟 | nautilustrader.io |
+| Kalshi News Bot | Python | 约300行代码，Claude AI 用于新闻分析 | 社区 |
+| polymarket-cli | Rust | 官方 CLI，JSON 输出，交互式 Shell | Polymarket |
+| Autonomous AI Bot | Python | 多模型集成（GPT-4o + Claude + Gemini），15+ 项风险检查，巨鲸追踪，Kelly 仓位管理，9标签仪表盘 | 社区 |
+| Metaculus forecasting-tools | Python | 预测Bot框架，API 封装，基准测试 | Metaculus/forecasting-tools |
+| Manifold market-maker | Python | 官方 Manifold 做市Bot | manifoldmarkets/market-maker |
 
-**Security Warning:** In December 2025, researchers found malicious code in a popular GitHub prediction market bot that was stealing private keys. Always audit open-source bot code before deploying with real funds.
-
----
-
-# 5. RISK ANALYSIS SPECIFIC TO PREDICTION MARKETS
-
-## 5.1 Binary Settlement Risk (0 or 1)
-
-Unlike traditional markets where assets have continuous price ranges, prediction market contracts settle at exactly $0.00 or $1.00. There is no "partial loss" -- a wrong position loses 100% of invested capital.
-
-**Implications:**
-- A $0.95 position (95% implied probability) still has 5% chance of total loss
-- Stop-losses are less effective because binary outcome creates gap risk at settlement
-- News can move markets 40-50 points in seconds (e.g., $0.60 --> $0.15)
-- Must aggressively manage positions as resolution dates approach
-- Kelly Criterion sizing is critical (typically use fractional Kelly at 0.5x-0.75x)
-
-## 5.2 Adverse Selection in Market Making
-
-Market makers face the fundamental adverse selection problem: the counterparties most eager to trade are often the ones with superior information.
-
-**Specific Risks:**
-- A single adverse event can wipe out months of spread profits
-- A $1,000 order in an illiquid market might move price 10 points
-- News breaks before the market maker can cancel stale quotes
-- Informed traders (AI bots, insiders) systematically profit from market makers
-
-**Mitigation Strategies:**
-- Quote skewing: shift mid-price to discourage positions on the informed side
-- Position limits: maximum inventory thresholds per market
-- Dynamic hedging: offset inventory across correlated markets
-- Time-based reduction: aggressively reduce inventory approaching settlement
-- News feed integration: automatically widen spreads or pause quoting during announcements
-- Speed: the trader who cancels stale orders fastest suffers fewer adverse fills
-- Avoid markets with known insider risk (individual candidacies, YouTuber channels)
-
-## 5.3 Resolution Risk
-
-Different platforms define outcomes differently, creating total-loss risk in cross-platform arbitrage.
-
-**Critical Example (2024 Government Shutdown):**
-- Polymarket resolution standard: "OPM issues shutdown announcement"
-- Kalshi resolution standard: "actual shutdown exceeding 24 hours"
-- Result: Polymarket resolved YES while Kalshi resolved NO for the SAME EVENT
-- Cross-platform arbitrageurs holding opposite positions on each platform lost on BOTH sides
-
-**Additional Resolution Risks:**
-- UMA Optimistic Oracle disputes can delay or reverse resolutions
-- Poor market phrasing creates ambiguous outcomes
-- Resolution subjectivity: fragmented sources can trigger disputes
-- Some markets resolve "N/A" returning capital, disrupting arbitrage positions
-
-## 5.4 Regulatory Risks
-
-**Current Landscape (March 2026):**
-- CFTC designated prediction markets as "swaps" under exclusive federal jurisdiction (early 2026)
-- CFTC withdrew proposed ban on sports event contracts (January 2026)
-- New guidance supports sports contracts on regulated exchanges (Advisory Letter 26-08, March 2026)
-- CFTC Enforcement Division issued advisory on insider trading cases (February 2026)
-- Advance Notice of Proposed Rulemaking -- comments due April 30, 2026
-- Bipartisan "Prediction Markets Are Gambling Act" introduced (Sens. Curtis and Schiff)
-- Kalshi facing legal challenges in ~24 states
-- Massachusetts lawsuit citing $1 billion in H1 2025 wagers
-- Polymarket restricts US users -- VPN circumvention risks account freeze with asset forfeiture
-
-**Insider Trading Enforcement:**
-- May 2025: Political candidate appeared to trade on own candidacy on Kalshi
-- Aug-Sep 2025: Individual traded YouTube channel contracts while affiliated with the channel
-- CFTC "vows clean prediction markets" in response
-
-## 5.5 Platform Countermeasures
-
-**Polymarket Dynamic Fees (January 2026 onward):**
-- Taker fees on 15-minute crypto markets: up to ~3.15% at 50-cent contracts
-- Expansion to 8 additional categories starting March 30, 2026 (politics, finance, economics)
-- Fees highest where arbitrage was most active (near 50% probability)
-- Fees fund maker rebates, improving liquidity for legitimate traders
-
-**Rate Limiting:**
-- Cloudflare-based throttling (delayed, not rejected)
-- Sliding windows prevent burst exploitation
-- Builder Program tiers for volume contributors
-
-**Other Countermeasures:**
-- Potential for additional fee categories
-- Increasing order book depth (averaged $2.1 million Q3 2025) makes small arbitrage harder
-- Platform reserves right to flag and investigate suspicious trading patterns
+**安全警告：** 2025年12月，研究人员在一个流行的 GitHub 预测市场Bot中发现恶意代码窃取私钥。在使用真实资金部署之前，务必审计开源Bot代码。
 
 ---
 
-# 6. MARKET MICROSTRUCTURE
+# 5. 预测市场特有风险分析
 
-## 6.1 How Prediction Market Order Books Differ from Traditional Markets
+## 5.1 二元结算风险（非0即1）
 
-**Binary Nature:** All contracts price between $0.00 and $1.00. The order book has a natural boundary -- no position can be worth less than $0 or more than $1. This creates unique dynamics near the extremes (0.01 and 0.99) where price discovery becomes asymmetric.
+与传统市场中资产具有连续价格范围不同，预测市场合约的结算价格恰好为 $0.00 或 $1.00。没有"部分亏损"——错误的头寸将损失 100% 的投入资本。
 
-**Complementary Token Structure:** YES and NO tokens are mirrors. Any order book has implicit depth on both sides -- a YES bid at $0.40 is equivalent to a NO offer at $0.60. Market makers must think in both tokens simultaneously.
+**影响：**
+- $0.95 的头寸（隐含概率 95%）仍有 5% 的全额亏损风险
+- 止损单效果较差，因为二元结果在结算时产生跳空风险
+- 新闻可在数秒内使市场波动 40-50 个点（如 $0.60 --> $0.15）
+- 随着结算日期临近，必须积极管理头寸
+- Kelly Criterion 仓位管理至关重要（通常使用 0.5x-0.75x 分数凯利）
 
-**Event-Driven Volatility:** Unlike equity markets where volatility is somewhat continuous, prediction markets experience discrete information shocks -- debate performances, court rulings, election results -- that cause sudden, massive repricing. Markets can move 40-50 points in seconds.
+## 5.2 做市中的逆向选择（Adverse Selection）
 
-**Settlement Convergence:** As resolution approaches, prices must converge to 0 or 1. This creates a distinctive "funnel" pattern in the order book where spreads widen in the final hours as uncertainty collapses to certainty. Time-weighted liquidity provision strategies must account for this.
+做市商面临根本性的逆向选择问题：最急于交易的对手方往往拥有更优越的信息。
 
-**No Continuous Trading History:** Many prediction markets exist for a specific event and then cease to exist. There's no "historical price data" for most contracts in the traditional sense -- each market is unique.
+**具体风险：**
+- 单一不利事件可抹去数月的价差利润
+- 在流动性不足的市场中，$1,000 的订单可能使价格移动 10 个点
+- 新闻在做市商撤销过时报价之前就已传播
+- 知情交易者（AI Bot、内幕人士）系统性地从做市商身上获利
 
-## 6.2 Liquidity Patterns
+**缓解策略：**
+- 报价偏斜（Quote Skewing）：移动中间价以抑制知情方向的头寸
+- 仓位限制：每个市场设置最大库存阈值
+- 动态对冲：在相关市场之间抵消库存
+- 基于时间的减仓：临近结算时积极减少库存
+- 新闻源集成：在公告期间自动加宽价差或暂停报价
+- 速度：最快撤销过时订单的交易者遭受最少的不利成交
+- 避开存在已知内幕风险的市场（个人参选、YouTube 频道相关）
 
-- Average bid-ask spreads: narrowed from 4.5% (2023) to 1.2% (2025)
-- Order book depth: averaged $2.1 million in Q3 2025
-- Order book depth on short-term crypto: $5,000-$15,000 per side
-- 75% of matched orders on Polymarket execute within approximately one hour
-- Liquidity concentrates around high-profile markets (elections, major crypto events)
-- Long-tail markets (niche politics, obscure events) remain very illiquid
-- Liquidity surges before major events and evaporates immediately after resolution
+## 5.3 结算风险（Resolution Risk）
 
-## 6.3 Informed vs Uninformed Trader Dynamics
+不同平台对结果的定义不同，在跨平台套利中产生全额亏损风险。
 
-**The Ecosystem:**
-- 14 of 20 most profitable wallets are bots (Polymarket leaderboard)
-- Only 7.6% of wallets are profitable overall
-- Over 1.5 million losing wallets subsidize ~120,000 profitable ones
-- 73% of arbitrage profits captured by sub-100ms execution bots
-- >30% of Polymarket wallets already using AI agents
+**关键案例（2024年政府停摆）：**
+- Polymarket 结算标准："OPM 发布停摆公告"
+- Kalshi 结算标准："实际停摆超过24小时"
+- 结果：对于同一事件，Polymarket 结算为 YES，而 Kalshi 结算为 NO
+- 在两个平台持有对立头寸的跨平台套利者在双方都亏损
 
-**Information Hierarchy:**
-1. Insiders (illegal but documented -- candidates trading their own races)
-2. Commissioned private research (Theo's $100K proprietary polls)
-3. AI/LLM ensemble forecasting systems (approaching superforecaster accuracy)
-4. Professional HFT/arbitrage bots (structural edge, not informational)
-5. Retail AI-assisted traders (using commercial tools like Polystrat)
-6. Retail manual traders (vast majority, mostly losing)
+**其他结算风险：**
+- UMA Optimistic Oracle 争议可能延迟或逆转结算
+- 市场措辞不当产生模糊结果
+- 结算主观性：碎片化信息源可触发争议
+- 部分市场结算为"N/A"退还资本，打乱套利头寸
 
-**Adverse Selection Flow:**
-Informed traders supply liquidity when their information advantage is low and demand liquidity when it's high. Market makers systematically lose to informed traders and must recoup those losses from uninformed retail flow. As the proportion of informed traders (bots, AI agents) increases, market making becomes harder -- the "uninformed" pool shrinks.
+## 5.4 监管风险
 
-## 6.4 Impact of Major Events on Market Efficiency
+**当前格局（2026年3月）：**
+- CFTC 在2026年初将预测市场指定为联邦专属管辖下的"互换"
+- CFTC 撤回了拟议的体育事件合约禁令（2026年1月）
+- 新指引支持在受监管交易所交易体育合约（Advisory Letter 26-08，2026年3月）
+- CFTC 执法部门就内幕交易案件发布顾问意见（2026年2月）
+- 预提规则制定的预先通知——评论截止日期2026年4月30日
+- 两党"预测市场即赌博法案"提出（参议员 Curtis 和 Schiff）
+- Kalshi 在约24个州面临法律挑战
+- 马萨诸塞州诉讼，援引2025年上半年 $10 亿投注额
+- Polymarket 限制美国用户——使用 VPN 绕过有账户冻结和资产没收风险
 
-**Pattern:** Markets become highly efficient on high-attention events (presidential elections, Fed decisions) but remain inefficient on low-attention events (local politics, niche outcomes).
+**内幕交易执法：**
+- 2025年5月：政治候选人疑似在 Kalshi 上交易自己的参选合约
+- 2025年8-9月：个人在与 YouTube 频道有关联的情况下交易频道相关合约
+- CFTC "誓言保持预测市场清洁"作为回应
 
-**The 2024 Election Case:**
-- Polymarket became the primary price-discovery mechanism
-- Cited by major media outlets as leading indicator
-- Massive liquidity: billions in volume
-- Arbitrage opportunities disappeared quickly on primary markets
-- But satellite markets (swing state outcomes, margin of victory) retained significant inefficiency
-- 13 dependent market pairs identified with exploitable combinatorial arbitrage
+## 5.5 平台反制措施
 
-**Crypto Markets:**
-- 15-minute contracts: most efficient (highest bot activity, most liquidity)
-- 5-minute contracts: moderately efficient
-- Longer-duration crypto predictions: less efficient, more opportunity for AI forecasting edge
+**Polymarket 动态费用（2026年1月起）：**
+- 15分钟加密市场的 Taker 费用：在50分合约上最高约 3.15%
+- 自2026年3月30日起扩展至另外8个类别（政治、金融、经济）
+- 费用在套利最活跃的位置最高（接近50%概率处）
+- 费用为 Maker 返佣提供资金，改善合法交易者的流动性
 
----
+**速率限制：**
+- 基于 Cloudflare 的限流（延迟而非拒绝）
+- 滑动窗口防止突发利用
+- Builder Program 为交易量贡献者分级
 
-# 7. FUTURE OUTLOOK
-
-## 7.1 AI vs Human Forecasting Convergence
-
-**Current State (March 2026):**
-- AI Brier score: 0.101 (GPT-4.5)
-- Human superforecaster Brier score: 0.081
-- Gap closing at ~0.016 points/year
-- Projected parity: November 2026 (Metaculus median consensus; prior estimate was mid-2028)
-- AIA Forecaster already statistically indistinguishable from superforecasters
-
-**Implications:**
-- AI-human forecasting parity will eliminate the "information edge" that human experts currently hold
-- Markets will become more efficient as AI agents proliferate
-- The remaining alpha will shift to: speed (latency), information access (proprietary data), and structural arbitrage (market mechanics)
-- AI agent proliferation may create a "race to the bottom" on forecasting alpha -- similar to how algorithmic trading compressed equity market spreads over two decades
-
-**Key Milestones Ahead:**
-- Q2 2026: ForecastBench update
-- May 2026: FRI Mid-Year Performance Update
-- September 2026: Expected GPT-5 launch (potential step-change in forecasting)
-- November 2026: Metaculus AI parity resolution date
-
-## 7.2 Platform Evolution and Countermeasures
-
-**Fee Evolution:**
-- Polymarket expanding dynamic taker fees to 8 additional categories (March 30, 2026)
-- Eventually all high-volume market types will likely have dynamic fees
-- Maker rebate program creating a "race to provide liquidity" rather than extract it
-- Net effect: platforms increasingly reward market makers and penalize takers
-
-**Technical Evolution:**
-- Batch order size increased from 5 to 15 (more to come)
-- WebSocket subscription limits removed
-- Builder Program tiers for high-volume contributors
-- Potential for FIX protocol support on Polymarket (already on Kalshi)
-
-**Market Design:**
-- Platforms learning from each other's resolution disputes
-- More standardized contract specifications expected
-- Potential for cross-platform settlement agreements
-
-## 7.3 Regulatory Landscape
-
-**Pro-Market Developments:**
-- CFTC withdrew proposed sports contract ban
-- CFTC advance notice of proposed rulemaking (supportive tone)
-- Federal preemption of state gambling laws via "swaps" classification
-- Innovation Task Force covering crypto, AI, and prediction markets
-
-**Anti-Market Developments:**
-- Bipartisan "Prediction Markets Are Gambling Act" in Congress
-- ~24 states challenging Kalshi's operations
-- Insider trading enforcement actions
-- Manipulation concerns on single-player prop-style contracts
-- D&O liability concerns emerging for corporate prediction market participants
-
-**Net Assessment:** Regulatory trajectory is cautiously favorable for prediction markets overall, with sports and single-player prop bets facing the most uncertainty. CFTC enforcement is focused on manipulation and insider trading rather than platform prohibition.
-
-## 7.4 New Platforms and Opportunities
-
-**Institutional Entry:**
-- ICE (Intercontinental Exchange) $2 billion investment in Polymarket
-- Robinhood and Interactive Brokers offering event contracts
-- This brings massive retail liquidity ("dumb money") and institutional infrastructure
-
-**Emerging Opportunities:**
-- New market categories (as platforms expand beyond elections and crypto) will have early-stage inefficiencies before bot competition matures
-- Cross-platform arbitrage between traditional brokerages (Robinhood) and prediction platforms
-- AI agent economies (Olas/Valory model): users deploy autonomous agents that trade on their behalf
-- Prediction market data as an input for traditional financial trading strategies
-- Insurance products built on prediction market infrastructure (emerging area as of March 2026)
-
-**Industry Scale:**
-- $44+ billion total trading volume in 2025
-- $18 billion combined monthly volume (February 2026, Polymarket + Kalshi)
-- Projection: continued exponential growth as regulatory clarity increases and institutional adoption deepens
+**其他反制措施：**
+- 可能增加更多费用类别
+- 不断增加的订单簿深度（2025年第三季度平均 $210 万）使小额套利更加困难
+- 平台保留标记和调查可疑交易模式的权利
 
 ---
 
-# APPENDIX: KEY DATA POINTS SUMMARY
+# 6. 市场微观结构
 
-| Metric | Value | Source/Date |
-|---|---|---|
-| Total prediction market volume (2025) | $44+ billion | Industry data |
-| Combined monthly volume (Feb 2026) | $18 billion | Polymarket + Kalshi |
-| Polymarket monthly volume (Nov 2025) | $3.74 billion | Platform data |
-| Kalshi monthly volume (Nov 2025) | $5.8 billion | Platform data |
-| Polymarket valuation | ~$9 billion | Post-ICE investment |
-| Kalshi valuation | $2 billion | Series B |
-| Profitable Polymarket wallets | 7.6% (~120K of 1.5M+) | Leaderboard analysis |
-| Bot-dominated leaderboard | 14 of top 20 are bots | Dexter's Lab analysis |
-| Total arbitrage extracted (Apr 2024-2025) | ~$39.6 million | IMDEA paper |
-| Latency arb bot peak return | $313 --> $438K in 1 month | Wallet 0x8dxd |
-| Theo/Fredi9999 profit | $85 million | Chainalysis/Bloomberg |
-| Structural arb bot profit | ~$150K from 8,894 trades | CoinDesk Feb 2026 |
-| Average arb opportunity duration | 2.7 seconds (Q1 2026) | Industry analysis |
-| AI forecaster Brier score | 0.101 (GPT-4.5) | ForecastBench |
-| Superforecaster Brier score | 0.081 | ForecastBench |
-| Projected AI-human parity | November 2026 | Metaculus consensus |
-| Polymarket maker fees | 0% | Platform policy |
-| Polymarket taker fees (general) | ~2% | Platform policy |
-| Kalshi taker fees | ~1.2-3% | Platform policy |
-| Polymarket bid-ask spread (2025) | 1.2% (down from 4.5% in 2023) | Market data |
-| Polymarket order book depth (Q3 2025) | $2.1 million average | Market data |
-| Wallets using AI agents | >30% of Polymarket | CoinDesk Mar 2026 |
-| Cross-platform divergence frequency | >5% spread ~15-20% of time | AhaSignals research |
+## 6.1 预测市场订单簿与传统市场的区别
+
+**二元特性：** 所有合约价格在 $0.00 和 $1.00 之间。订单簿有天然边界——没有头寸价值可以低于 $0 或高于 $1。这在极端值（0.01 和 0.99）附近创造了独特的动态，价格发现变得不对称。
+
+**互补代币结构：** YES 和 NO 代币是镜像关系。任何订单簿在双方都有隐含深度——$0.40 的 YES 买单等同于 $0.60 的 NO 卖单。做市商必须同时考虑两种代币。
+
+**事件驱动波动：** 与股票市场波动率相对连续不同，预测市场经历离散的信息冲击——辩论表现、法院裁决、选举结果——导致突然的大幅重新定价。市场可在数秒内波动 40-50 个点。
+
+**结算收敛：** 随着结算时间临近，价格必须收敛到0或1。这在订单簿中创造了独特的"漏斗"形态，在最后几小时内价差扩大，因为不确定性坍缩为确定性。时间加权的流动性提供策略必须考虑这一点。
+
+**无连续交易历史：** 许多预测市场针对特定事件存在，事件结束后即不复存在。大多数合约没有传统意义上的"历史价格数据"——每个市场都是独一无二的。
+
+## 6.2 流动性模式
+
+- 平均买卖价差：从2023年的 4.5% 缩窄至2025年的 1.2%
+- 订单簿深度：2025年第三季度平均 $210 万
+- 短期加密订单簿深度：每侧 $5,000-$15,000
+- Polymarket 上 75% 的撮合订单在约一小时内执行
+- 流动性集中在高关注度市场（选举、重大加密事件）
+- 长尾市场（小众政治、冷门事件）流动性仍然很差
+- 流动性在重大事件前激增，在结算后立即蒸发
+
+## 6.3 知情交易者与非知情交易者的博弈
+
+**生态系统：**
+- Polymarket 排行榜上最赚钱的20个钱包中有14个是Bot
+- 总体仅 7.6% 的钱包盈利
+- 超过150万个亏损钱包补贴约12万个盈利钱包
+- 73% 的套利利润被低于100毫秒执行的Bot捕获
+- 超过 30% 的 Polymarket 钱包已在使用 AI 代理
+
+**信息层级：**
+1. 内幕人士（违法但有记录——候选人交易自己的选举合约）
+2. 委托私有研究（Theo 的 $10 万专有民调）
+3. AI/LLM 集成预测系统（接近超级预测者准确度）
+4. 专业高频/套利Bot（结构性优势，非信息性优势）
+5. 零售 AI 辅助交易者（使用 Polystrat 等商业工具）
+6. 零售手动交易者（绝大多数，主要亏损）
+
+**逆向选择流：**
+知情交易者在信息优势较低时提供流动性，在信息优势较高时消耗流动性。做市商系统性地输给知情交易者，必须从非知情散户交易流中弥补这些损失。随着知情交易者（Bot、AI 代理）比例增加，做市变得更加困难——"非知情"池在缩小。
+
+## 6.4 重大事件对市场效率的影响
+
+**模式：** 高关注度事件（总统选举、美联储决议）市场高度有效，但低关注度事件（地方政治、小众结果）市场仍然低效。
+
+**2024年大选案例：**
+- Polymarket 成为主要价格发现机制
+- 被主流媒体引用为领先指标
+- 巨大流动性：数十亿美元交易量
+- 主要市场上的套利机会迅速消失
+- 但附属市场（摇摆州结果、胜利幅度）保留了显著的低效率
+- 识别出 13 个具有可利用组合套利机会的相关市场对
+
+**加密市场：**
+- 15分钟合约：最有效（Bot活动最高、流动性最好）
+- 5分钟合约：中等有效
+- 长期加密预测：效率较低，AI 预测优势机会更大
 
 ---
 
-*Report compiled March 2026. All data points sourced from publicly available research, platform documentation, academic papers, and industry reporting.*
+# 7. 未来展望
+
+## 7.1 AI 与人类预测的趋同
+
+**当前状态（2026年3月）：**
+- AI Brier 分数：0.101（GPT-4.5）
+- 人类超级预测者 Brier 分数：0.081
+- 差距每年以约 0.016 分的速度缩小
+- 预计持平时间：2026年11月（Metaculus 中位共识；此前估计为2028年年中）
+- AIA Forecaster 已在统计上与超级预测者无显著差异
+
+**影响：**
+- AI-人类预测持平将消除人类专家目前持有的"信息优势"
+- 随着 AI 代理的普及，市场将变得更加有效
+- 剩余的 Alpha 将转向：速度（延迟）、信息获取（专有数据）和结构性套利（市场机制）
+- AI 代理的增殖可能创造预测 Alpha 的"竞争到底"——类似于算法交易在二十年间压缩了股票市场价差
+
+**即将到来的关键里程碑：**
+- 2026年第二季度：ForecastBench 更新
+- 2026年5月：FRI 年中绩效更新
+- 2026年9月：预计 GPT-5 发布（可能带来预测能力的阶梯式提升）
+- 2026年11月：Metaculus AI 持平结算日期
+
+## 7.2 平台演进与反制措施
+
+**费用演进：**
+- Polymarket 将动态 Taker 费用扩展至另外8个类别（2026年3月30日）
+- 最终所有高交易量市场类型都可能实行动态费用
+- Maker 返佣计划创造了"竞相提供流动性"而非提取流动性的趋势
+- 净效果：平台越来越多地奖励做市商并惩罚 Taker
+
+**技术演进：**
+- 批量订单大小从5增加到15（未来会继续增加）
+- WebSocket 订阅限制已移除
+- Builder Program 为高交易量贡献者分级
+- Polymarket 有可能支持 FIX 协议（Kalshi 已有）
+
+**市场设计：**
+- 各平台从彼此的结算争议中学习
+- 预计合约规格将更加标准化
+- 有可能出现跨平台结算协议
